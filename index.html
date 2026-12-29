@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crawl4AI — 50-View Blueprint v3 Teardown</title>
+<style>body{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:20px;line-height:1.5;background:#0f172a;color:#e2e8f0}
+h1,h2{color:#38bdf8}a{color:#7dd3fc}li{margin:6px 0}</style></head>
+<body><h1>Crawl4AI — 50-View Blueprint v3</h1>
+<p>Target: <a href="https://docs.crawl4ai.com/">docs.crawl4ai.com</a> · Zero Drive Storage · Rendered via GitHub Pages</p>
+<h2>P1 Structure & Flow</h2>
+<ul>
+<li>Hierarchy: Client Interface &gt; Orchestration Layer &gt; Browser Manager &gt; Crawler Engine.</li>
+<li>Layered/C4: Context (Crawl4AI) &gt; Container (API/Browser) &gt; Component (DOM Parser/Markdown Converter) &gt; Code.</li>
+<li>Flowchart: User Request &gt; Strategy Selection &gt; Browser Spin-up &gt; DOM Extraction &gt; LLM Processing &gt; Structured Output.</li>
+<li>Network Topology: Hub-and-Spoke model where the Orchestrator manages multiple ephemeral Playwright/Puppeteer workers.</li>
+<li>State Machine: Idle &gt; Initializing &gt; Fetching &gt; Processing &gt; Post-processing &gt; Finalizing.</li>
+<li>ERD: Task (UUID) &lt;--&gt; Page (URL/Content) &lt;--&gt; ExtractedData (Markdown/Schema/Metadata).</li>
+<li>Sequence: Client requests URL &gt; Browser Session opens &gt; Navigation &gt; JS Execution &gt; Stream Response.</li>
+<li>Cell-and-Column: Feature Matrix mapping input (URLs, Files) to processing modes (Fast, Smart, LLM).</li>
+</ul>
+
+<h2>P2 Mapping & Systems</h2>
+<ul>
+<li>Concept Map: Web Content &rarr; Markdown Conversion &rarr; Schema Extraction &rarr; LLM/RAG Integration.</li>
+<li>Ontology Graph: Nodes representing DOM elements, classes, text clusters, and metadata tags.</li>
+<li>Mind Map: Core crawling, Browser automation, AI extraction, Data formatting, Proxy management.</li>
+<li>Matrix: Compatibility grid of browser drivers vs. OS vs. memory footprint.</li>
+<li>Block Diagram: Input Handler | Browser Engine | Content Parser | AI/LLM Pipeline | Export Module.</li>
+<li>Sankey Flow: Flow of raw HTML bytes transitioning into structured tokens and JSON schema payloads.</li>
+<li>Venn/Faceted Sets: Intersection of performance, accuracy, and token-cost efficiency.</li>
+<li>Timeline: Initialization &gt; Page Load &gt; Dynamic Content Rendering &gt; Extraction &gt; Cleanup.</li>
+</ul>
+
+<h2>P3 Decomposition & Ops</h2>
+<ul>
+<li>Decomposition: Breaking crawling into: Connectivity, Rendering, Parsing, and Sanitization.</li>
+<li>Exploded View: Detailed look at the internal browser process (Context/Tab/Page/Frame).</li>
+<li>Composition: Assembly of Playwright, BeautifulSoup, and LLM providers into a unified crawling instance.</li>
+<li>Aggregation: Collecting data snippets from distributed frames into a coherent JSON object.</li>
+<li>Drill-Down: Navigating from a high-level URL crawl to specific DOM path extraction.</li>
+<li>Coupling/Wiring: Tight integration between browser sessions and event-loop-driven async workers.</li>
+<li>Encapsulation: Browsing logic hidden behind a single Crawl4AI API method.</li>
+<li>Re-Synthesis: Converting disparate browser state data into sanitized, context-ready Markdown.</li>
+</ul>
+
+<h2>P4 Catalogs & Specs</h2>
+<ul>
+<li>IPC: Communication channels between Python orchestration logic and browser-side JavaScript execution.</li>
+<li>BOM: List of dependencies: Playwright, Pydantic, OpenAI/LLM SDKs, CSS-Selector engines.</li>
+<li>WBS: Tasks for crawl setup, auth/cookie management, browser tuning, and data modeling.</li>
+<li>Master-Detail: Master page metadata vs. detailed nested DOM element attributes.</li>
+<li>Spec Datasheet: Memory per instance, max concurrent connections, support for headless vs. headful.</li>
+<li>Decision Table: Logic matrix for retry strategies (e.g., if 403, change user-agent).</li>
+<li>DSM: Inter-module dependencies showing high coherence in parsing logic.</li>
+<li>EAV: Dynamic attribute-value storage for varied HTML meta-data fields.</li>
+</ul>
+
+<h2>P5 Logic & Hypergraphs</h2>
+<ul>
+<li>Binary Decision Tree: Navigating site paths via boolean checks (is_dynamic, is_hidden, is_target).</li>
+<li>Feedback Loop: Error handling &gt; backoff delay &gt; retry count increase &gt; alert.</li>
+<li>K4 Complete Graph: Interaction model between Browser, Network, Parser, and User Interface.</li>
+<li>Hypergraph: Edges connecting nodes across multiple DOM layers and URL redirects.</li>
+<li>Bitmask/Truth Table: Status flags for browser features (JS enabled, CSS enabled, Images blocked).</li>
+<li>Zwicky Box: Permutations of crawlers (fast/slow) vs. output (raw/markdown/JSON).</li>
+<li>Protocol vs Template: HTTP/HTTPS standard communication vs. Page-specific extraction templates.</li>
+<li>Primitives: Page navigation, CSS selector resolution, DOM tree snapshotting.</li>
+</ul>
+
+<h2>P6 Autonomy & Repair</h2>
+<ul>
+<li>Automation vs Autonomy: Manual crawler instructions vs. LLM-suggested scraping paths.</li>
+<li>MAPE-K: Monitor (DOM health), Analyze (extraction success), Plan (retry), Execute (re-crawl).</li>
+<li>Self-CHOP: Self-configuration (auto-scaling threads) and self-optimization (CSS path pruning).</li>
+<li>Self-Learning: Adjusting extraction patterns based on successful previous parses.</li>
+<li>APR: Automated Program Repair for dynamic websites that change CSS classes frequently.</li>
+<li>Reasoning/Logic: Inferring correct content areas based on semantic content rather than static IDs.</li>
+<li>Sense-Plan-Act: Observing page load state, planning extraction, acting on DOM.</li>
+<li>Levels (0-5): Current Level 3 (Autonomous navigation and context-aware extraction).</li>
+</ul>
+
+<h2>UI Reference</h2>
+<ul>
+<li>Universal Parts-Catalog UI: Modular dashboards displaying live crawl status, resource consumption, and extracted data.</li>
+<li>Loop: Gemini Analysis &gt; Data Sheet updates &gt; CloudSync &gt; Local Sandbox Preview.</li>
+</ul>
+
+<h2>CS Families & Power-Ups</h2>
+<ul>
+<li>Families: Automation (Scripts), Autonomous (LLM agents), Autonomic (Self-repairing flows), Self-Learning (Adaptive selectors), APR (HTML recovery), Reasoning (Content classification).</li>
+<li>Power-Ups: Relational (Pydantic schema), Hypergraph (DOM structure), Entropy (Page complexity analysis), MDL (Minimum Description Length for clean Markdown), Category Theory (Functorial mapping of web pages), Bayesian (Probabilistic element selection), Bandits (Multi-armed bandit for selector trials), CEGIS (Counter-example guided search), do-Calculus (Causal extraction analysis).</li>
+</ul></body></html>
