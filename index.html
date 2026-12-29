@@ -1,90 +1,474 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Crawl4AI — 50-View Blueprint v3 Teardown</title>
-<style>body{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:20px;line-height:1.5;background:#0f172a;color:#e2e8f0}
-h1,h2{color:#38bdf8}a{color:#7dd3fc}li{margin:6px 0}</style></head>
-<body><h1>Crawl4AI — 50-View Blueprint v3</h1>
-<p>Target: <a href="https://docs.crawl4ai.com/">docs.crawl4ai.com</a> · Zero Drive Storage · Rendered via GitHub Pages</p>
-<h2>P1 Structure & Flow</h2>
-<ul>
-<li>Hierarchy: Client Interface &gt; Orchestration Layer &gt; Browser Manager &gt; Crawler Engine.</li>
-<li>Layered/C4: Context (Crawl4AI) &gt; Container (API/Browser) &gt; Component (DOM Parser/Markdown Converter) &gt; Code.</li>
-<li>Flowchart: User Request &gt; Strategy Selection &gt; Browser Spin-up &gt; DOM Extraction &gt; LLM Processing &gt; Structured Output.</li>
-<li>Network Topology: Hub-and-Spoke model where the Orchestrator manages multiple ephemeral Playwright/Puppeteer workers.</li>
-<li>State Machine: Idle &gt; Initializing &gt; Fetching &gt; Processing &gt; Post-processing &gt; Finalizing.</li>
-<li>ERD: Task (UUID) &lt;--&gt; Page (URL/Content) &lt;--&gt; ExtractedData (Markdown/Schema/Metadata).</li>
-<li>Sequence: Client requests URL &gt; Browser Session opens &gt; Navigation &gt; JS Execution &gt; Stream Response.</li>
-<li>Cell-and-Column: Feature Matrix mapping input (URLs, Files) to processing modes (Fast, Smart, LLM).</li>
-</ul>
+<title>Crawl4AI — Deep 50-View Blueprint v3 Manual</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:920px;margin:0 auto;padding:18px;line-height:1.55;background:#0b1120;color:#e2e8f0}
+h1{color:#38bdf8;margin-bottom:4px}h2{color:#7dd3fc;border-bottom:1px solid #1e293b;padding-bottom:6px;margin-top:28px}
+a{color:#38bdf8}.meta{color:#94a3b8;font-size:14px;margin-bottom:16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+input{flex:1;min-width:200px;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:15px}
+button{padding:8px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer}
+button:hover,button.on{background:#0284c7;border-color:#38bdf8}
+.card{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:10px 14px;margin:10px 0}
+summary{font-weight:600;color:#f1f5f9;cursor:pointer;font-size:15px}
+.card p{margin:8px 0;color:#cbd5e1;font-size:14px}
+</style></head><body>
+<h1>Crawl4AI — Deep 50-View Blueprint v3</h1>
+<div class="meta">Grounded in <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a> · 50 Views + 6 CS Families + 10 Power-Ups · Zero Drive Storage</div>
+<div class="bar">
+<input id="q" placeholder="Filter views, classes, configs (e.g. BrowserConfig, MAPE-K, DAG)..." oninput="flt()">
+<button onclick="tog(true)">Expand All</button><button onclick="tog(false)">Collapse All</button>
+</div>
+<section class="group" data-g="1"><h2>P1 — Structure & Flow (8 views)</h2><details class="card"><summary>Hierarchy/Tree</summary>
+<p><strong>Core Mechanism:</strong> The hierarchy originates at the <code>AsyncWebCrawler</code> entry point. It manages the <code>BrowserConfig</code> and <code>CrawlerRunConfig</code> objects, which act as the root controllers for the headless browser lifecycle. Below this, the hierarchy descends into <code>BrowserContext</code>, then <code>Page</code>, and finally the <code>CrawlResult</code> object tree containing metadata, markdown content, and screenshot/PDF buffers.</p>
+<p><strong>Input → Processing → Output:</strong> URL strings/lists → <code>AsyncWebCrawler.arun()</code>/<code>arun_many()</code> → DOM parsing engine → <code>CrawlResult</code> object (containing .markdown, .html, .extracted_content).</p>
+<p><strong>Edge Cases & Security:</strong> Browser crashes bubble up to the <code>AsyncWebCrawler</code> instance. Security is enforced by strictly defining scope in <code>BrowserConfig</code> to prevent out-of-domain resource leakage.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
 
-<h2>P2 Mapping & Systems</h2>
-<ul>
-<li>Concept Map: Web Content &rarr; Markdown Conversion &rarr; Schema Extraction &rarr; LLM/RAG Integration.</li>
-<li>Ontology Graph: Nodes representing DOM elements, classes, text clusters, and metadata tags.</li>
-<li>Mind Map: Core crawling, Browser automation, AI extraction, Data formatting, Proxy management.</li>
-<li>Matrix: Compatibility grid of browser drivers vs. OS vs. memory footprint.</li>
-<li>Block Diagram: Input Handler | Browser Engine | Content Parser | AI/LLM Pipeline | Export Module.</li>
-<li>Sankey Flow: Flow of raw HTML bytes transitioning into structured tokens and JSON schema payloads.</li>
-<li>Venn/Faceted Sets: Intersection of performance, accuracy, and token-cost efficiency.</li>
-<li>Timeline: Initialization &gt; Page Load &gt; Dynamic Content Rendering &gt; Extraction &gt; Cleanup.</li>
-</ul>
+<details class="card"><summary>Layered/C4</summary>
+<p><strong>Core Mechanism:</strong> Level 1 (System): <code>AsyncWebCrawler</code>. Level 2 (Container): <code>BrowserContext</code> (manages isolated storage). Level 3 (Component): <code>MarkdownGenerator</code>, <code>ExtractionStrategy</code> (e.g., <code>JsonCssExtractionStrategy</code>, <code>LLMExtractionStrategy</code>). Level 4 (Code): The specific Python methods used within <code>arun()</code> loops.</p>
+<p><strong>Input → Processing → Output:</strong> Raw network bytes → Browser Engine (Chromium) → DOM Tree → Cleaned Markdown via <code>MarkdownGeneration</code> logic.</p>
+<p><strong>Edge Cases & Security:</strong> Disconnection between components via <code>CacheMode</code> (e.g., <code>CacheMode.BYPASS</code>) forces fresh network fetches, bypassing stale local component storage.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
 
-<h2>P3 Decomposition & Ops</h2>
-<ul>
-<li>Decomposition: Breaking crawling into: Connectivity, Rendering, Parsing, and Sanitization.</li>
-<li>Exploded View: Detailed look at the internal browser process (Context/Tab/Page/Frame).</li>
-<li>Composition: Assembly of Playwright, BeautifulSoup, and LLM providers into a unified crawling instance.</li>
-<li>Aggregation: Collecting data snippets from distributed frames into a coherent JSON object.</li>
-<li>Drill-Down: Navigating from a high-level URL crawl to specific DOM path extraction.</li>
-<li>Coupling/Wiring: Tight integration between browser sessions and event-loop-driven async workers.</li>
-<li>Encapsulation: Browsing logic hidden behind a single Crawl4AI API method.</li>
-<li>Re-Synthesis: Converting disparate browser state data into sanitized, context-ready Markdown.</li>
-</ul>
+<details class="card"><summary>Flowchart/Swimlane</summary>
+<p><strong>Core Mechanism:</strong> The flow follows: [CrawlRequest] → [Crawler Dispatcher] → [BrowserContext Initialization] → [Page Interaction (Hooks/Auth)] → [Extraction Engine] → [Response Pipeline]. Uses <code>CacheMode</code> to decide if the Flowchart skips to output (Cache hit) or continues to network (Cache miss).</p>
+<p><strong>Input → Processing → Output:</strong> URL/Config → Semaphore/Queue handling → <code>arun()</code> Execution → Structured data payload.</p>
+<p><strong>Edge Cases & Security:</strong> Anti-bot swimlanes use <code>UndetectedBrowser</code> headers to circumvent standard TLS/fingerprinting blocks.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
 
-<h2>P4 Catalogs & Specs</h2>
-<ul>
-<li>IPC: Communication channels between Python orchestration logic and browser-side JavaScript execution.</li>
-<li>BOM: List of dependencies: Playwright, Pydantic, OpenAI/LLM SDKs, CSS-Selector engines.</li>
-<li>WBS: Tasks for crawl setup, auth/cookie management, browser tuning, and data modeling.</li>
-<li>Master-Detail: Master page metadata vs. detailed nested DOM element attributes.</li>
-<li>Spec Datasheet: Memory per instance, max concurrent connections, support for headless vs. headful.</li>
-<li>Decision Table: Logic matrix for retry strategies (e.g., if 403, change user-agent).</li>
-<li>DSM: Inter-module dependencies showing high coherence in parsing logic.</li>
-<li>EAV: Dynamic attribute-value storage for varied HTML meta-data fields.</li>
-</ul>
+<details class="card"><summary>Network Topology</summary>
+<p><strong>Core Mechanism:</strong> Local-host-centric topology. The `AsyncWebCrawler` acts as a central hub (controller) interacting with local browser instances (Chromium nodes). In distributed modes (Crawl4AI Cloud/API), the topology shifts to a Client-Gateway-Cluster relationship.</p>
+<p><strong>Input → Processing → Output:</strong> HTTP(S) request → Local proxy (if <code>proxy_config</code> set) → Target remote server → Response stream to <code>AsyncWebCrawler</code> process.</p>
+<p><strong>Edge Cases & Security:</strong> Network latency is handled by <code>arun_many()</code> concurrency caps. SSL/TLS negotiation happens at the Browser context layer.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
 
-<h2>P5 Logic & Hypergraphs</h2>
-<ul>
-<li>Binary Decision Tree: Navigating site paths via boolean checks (is_dynamic, is_hidden, is_target).</li>
-<li>Feedback Loop: Error handling &gt; backoff delay &gt; retry count increase &gt; alert.</li>
-<li>K4 Complete Graph: Interaction model between Browser, Network, Parser, and User Interface.</li>
-<li>Hypergraph: Edges connecting nodes across multiple DOM layers and URL redirects.</li>
-<li>Bitmask/Truth Table: Status flags for browser features (JS enabled, CSS enabled, Images blocked).</li>
-<li>Zwicky Box: Permutations of crawlers (fast/slow) vs. output (raw/markdown/JSON).</li>
-<li>Protocol vs Template: HTTP/HTTPS standard communication vs. Page-specific extraction templates.</li>
-<li>Primitives: Page navigation, CSS selector resolution, DOM tree snapshotting.</li>
-</ul>
+<details class="card"><summary>State Machine/DAG</summary>
+<p><strong>Core Mechanism:</strong> The crawler transitions through finite states: <code>INITIALIZED</code> → <code>CONTEXT_CREATED</code> → <code>NAVIGATED</code> → <code>INTERACTED</code> → <code>EXTRACTED</code> → <code>TEARDOWN</code>. Adaptive crawling utilizes a DAG where nodes represent page states and edges represent navigation actions (clicks, scrolls).</p>
+<p><strong>Input → Processing → Output:</strong> URL (Start Node) → <code>arun()</code> execution → State Transition → Terminal state (<code>CrawlResult</code>).</p>
+<p><strong>Edge Cases & Security:</strong> Missing BFT (Byzantine Fault Tolerance). If a state transition hangs, the <code>BrowserConfig</code> timeout/session management must force a reset or cleanup.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
 
-<h2>P6 Autonomy & Repair</h2>
-<ul>
-<li>Automation vs Autonomy: Manual crawler instructions vs. LLM-suggested scraping paths.</li>
-<li>MAPE-K: Monitor (DOM health), Analyze (extraction success), Plan (retry), Execute (re-crawl).</li>
-<li>Self-CHOP: Self-configuration (auto-scaling threads) and self-optimization (CSS path pruning).</li>
-<li>Self-Learning: Adjusting extraction patterns based on successful previous parses.</li>
-<li>APR: Automated Program Repair for dynamic websites that change CSS classes frequently.</li>
-<li>Reasoning/Logic: Inferring correct content areas based on semantic content rather than static IDs.</li>
-<li>Sense-Plan-Act: Observing page load state, planning extraction, acting on DOM.</li>
-<li>Levels (0-5): Current Level 3 (Autonomous navigation and context-aware extraction).</li>
-</ul>
+<details class="card"><summary>ERD</summary>
+<p><strong>Core Mechanism:</strong> Relationships defined by <code>AsyncWebCrawler</code> (1) to <code>BrowserContext</code> (N) to <code>Page</code> (N). <code>CrawlResult</code> is the child of a unique Page request. <code>ExtractionStrategy</code> is a polymorphic configuration attached to <code>CrawlerRunConfig</code>.</p>
+<p><strong>Input → Processing → Output:</strong> Configuration Entity → Session Entity → Content Entity → Output Schema.</p>
+<p><strong>Edge Cases & Security:</strong> Orphaned contexts occur if <code>AsyncWebCrawler</code> exits without calling <code>__aexit__</code> (the cleanup/shutdown block).</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
 
-<h2>UI Reference</h2>
-<ul>
-<li>Universal Parts-Catalog UI: Modular dashboards displaying live crawl status, resource consumption, and extracted data.</li>
-<li>Loop: Gemini Analysis &gt; Data Sheet updates &gt; CloudSync &gt; Local Sandbox Preview.</li>
-</ul>
+<details class="card"><summary>Sequence Diagram</summary>
+<p><strong>Core Mechanism:</strong> 1. Client calls <code>arun()</code>. 2. <code>AsyncWebCrawler</code> checks <code>CacheMode</code>. 3. If bypass, initiate <code>BrowserConfig</code>. 4. Navigate URL. 5. Trigger Hooks (before/after nav). 6. Execute <code>ExtractionStrategy</code>. 7. Return <code>CrawlResult</code>.</p>
+<p><strong>Input → Processing → Output:</strong> Request Initiation → Blocking/Async Browser Operation → Data Formatting → Result Return.</p>
+<p><strong>Edge Cases & Security:</strong> Sequence interruption via bot-detection challenges requires <code>Anti-Bot</code> intervention (human-like delays or header injection).</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
 
-<h2>CS Families & Power-Ups</h2>
-<ul>
-<li>Families: Automation (Scripts), Autonomous (LLM agents), Autonomic (Self-repairing flows), Self-Learning (Adaptive selectors), APR (HTML recovery), Reasoning (Content classification).</li>
-<li>Power-Ups: Relational (Pydantic schema), Hypergraph (DOM structure), Entropy (Page complexity analysis), MDL (Minimum Description Length for clean Markdown), Category Theory (Functorial mapping of web pages), Bayesian (Probabilistic element selection), Bandits (Multi-armed bandit for selector trials), CEGIS (Counter-example guided search), do-Calculus (Causal extraction analysis).</li>
-</ul></body></html>
+<details class="card"><summary>Cell-and-Column Catalog</summary>
+<p><strong>Core Mechanism:</strong> Key/Value store mapping used in <code>CrawlResult</code> and <code>CrawlerRunConfig</code>. Rows: <code>url</code>, <code>js_code</code>, <code>css_selector</code>, <code>extraction_strategy</code>, <code>cache_mode</code>. Columns: <code>value</code> (string/object), <code>type</code> (DataType), <code>status</code> (bool).</p>
+<p><strong>Input → Processing → Output:</strong> Raw Config Map → Validation Layer → <code>CrawlerRunConfig</code> instance.</p>
+<p><strong>Edge Cases & Security:</strong> Schema mismatch in <code>LLMExtractionStrategy</code> (expected JSON vs returned LLM noise). Users must provide strict extraction schemas to prevent data corruption.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details></section><section class="group" data-g="2"><h2>P2 — Mapping & Systems (8 views)</h2><details class="card"><summary>Concept Map</summary>
+<p><strong>Core Mechanism:</strong> Maps the DOM structure to `CrawlResult` objects. Utilizes `AsyncWebCrawler.arun()` to initiate an entry point, then builds a relational map of page elements using `MarkdownGeneration` settings to filter nodes before returning metadata.</p>
+<p><strong>Input → Processing → Output:</strong> URL (String) → `AsyncWebCrawler` (BrowserConfig/CrawlerRunConfig) → `CrawlResult` (Markdown/Links/Metadata).</p>
+<p><strong>Edge Cases & Security:</strong> If the crawler hits an anti-bot wall, the `BrowserConfig` needs `headless=False` or `user_agent` rotation to bypass fingerprinting. Lacks native recursive graph persistence without custom logic in the `CrawlDispatcher`.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Ontology Graph</summary>
+<p><strong>Core Mechanism:</strong> Leverages `LLM Strategies` or `Chunking` to define relationships between extracted entities. By applying `ExtractionStrategy` (like `JsonCssExtractionStrategy`), you formalize the taxonomy of data extracted from raw HTML into structured JSON schema.</p>
+<p><strong>Input → Processing → Output:</strong> HTML DOM → `ExtractionStrategy` (CSS/LLM) → Structured JSON (Ontology-defined keys).</p>
+<p><strong>Edge Cases & Security:</strong> LLM strategies may hallucinate entity relationships if the temperature settings are not constrained; requires verification via `CrawlResult` validation hooks.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Mind Map</summary>
+<p><strong>Core Mechanism:</strong> Visualizes the `URL Seeding` hierarchy. Using `CrawlDispatcher` and domain mapping, the crawler expands from a root seed into sub-pages, with `MarkdownGeneration` acting as the node-content generator for each thought branch.</p>
+<p><strong>Input → Processing → Output:</strong> Seed URL → `AsyncWebCrawler.arun_many()` → Hierarchical `CrawlResult` list.</p>
+<p><strong>Edge Cases & Security:</strong> Depth-first search (DFS) without `CacheMode` enabled can lead to redundant cycles in large sites; use `CacheMode.ENABLED` to minimize overhead.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Matrix/Cross-Tab</summary>
+<p><strong>Core Mechanism:</strong> Utilizes `arun_many()` to crawl multiple targets against a unified `BrowserConfig`. Results are aggregated into a matrix of `CrawlResult` objects, allowing side-by-side comparison of specific CSS selectors or LLM-extracted metadata across domains.</p>
+<p><strong>Input → Processing → Output:</strong> List[URLs] → `CrawlerRunConfig` (Concurrent) → Matrix of `CrawlResult` (Markdown, Raw HTML, JS logs).</p>
+<p><strong>Edge Cases & Security:</strong> Concurrency limits (10/min in free API) can cause 429 errors; implement retry logic via hooks if the request volume exceeds the `CrawlDispatcher` capacity.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Block Diagram (SysML)</summary>
+<p><strong>Core Mechanism:</strong> Models the system architecture: `AsyncWebCrawler` (Actor) → `BrowserConfig` (Block) → `CrawlerRunConfig` (Block) → `ExtractionStrategy` (Block) → `CrawlResult` (Output). Maps the lifecycle from initialization to the cleanup of persistent browser instances.</p>
+<p><strong>Input → Processing → Output:</strong> Instance Request → `AsyncWebCrawler` lifecycle → Execution & Memory teardown.</p>
+<p><strong>Edge Cases & Security:</strong> Memory leaks occur if the crawler is not properly closed; always use `async with AsyncWebCrawler()` as a context manager to ensure safe cleanup.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Sankey Flow</summary>
+<p><strong>Core Mechanism:</strong> Tracks data flow volume through the pipeline: Source URL → Browser Session → Content Extraction → Markdown/LLM processing → Final Storage/RAG context. Uses `Content Selection` to prune redundant DOM weight.</p>
+<p><strong>Input → Processing → Output:</strong> Raw Payload (Bytes/DOM) → `FitMarkdown` filter → Optimized Markdown (String).</p>
+<p><strong>Edge Cases & Security:</strong> High-bandwidth sites may trigger rate limits; use `Proxy & Security` configurations to route traffic through rotation-capable nodes.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Venn/Faceted Sets</summary>
+<p><strong>Core Mechanism:</strong> Defines the overlap between different `CacheMode` behaviors (e.g., `BYPASS`, `ENABLED`, `REFRESH`). Overlays `Anti-Bot` settings (undetected mode) against standard browser sessions to identify "high-success" subsets of configurations.</p>
+<p><strong>Input → Processing → Output:</strong> Configuration Flags → `CrawlerRunConfig` resolution → Final Execution Strategy.</p>
+<p><strong>Edge Cases & Security:</strong> Over-restricting the `BrowserConfig` may reduce the success set to an empty intersection; start with default `BrowserConfig` and layer-in anti-bot only when encountering CAPTCHAs.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Timeline/Roadmap</summary>
+<p><strong>Core Mechanism:</strong> Sequence modeling of the `CrawlDispatcher`. Tracks the chronological processing of URLs, from seeding to dynamic page interaction (e.g., `virtual_scroll`, `lazy_loading`) through to the final extraction phase.</p>
+<p><strong>Input → Processing → Output:</strong> Queue of URLs → Event Loop (Async) → Execution Sequence → Finalized Data.</p>
+<p><strong>Edge Cases & Security:</strong> Non-deterministic site performance can break strict timeline expectations; utilize `hooks` to trigger events when content reaches "Interactive" status.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details></section><section class="group" data-g="3"><h2>P3 — Decomposition & Ops (8 views)</h2><details class="card"><summary>Decomposition</summary>
+<p><strong>Core Mechanism:</strong> The process of breaking down a complex web page into semantic DOM elements using <code>AsyncWebCrawler</code>. It utilizes <code>BrowserConfig</code> to isolate the rendering engine, effectively decomposing the raw HTML into actionable Markdown through fit-markdown algorithms.</p>
+<p><strong>Input → Processing → Output:</strong> URL (String) → <code>AsyncWebCrawler.arun()</code> → <code>CrawlResult</code> object containing the normalized <code>markdown</code> property.</p>
+<p><strong>Edge Cases & Security:</strong> If the target uses complex Shadow DOMs, decomposition may fail; the <code>Content Selection</code> strategy must be explicitly set to target shadow roots.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Exploded View</summary>
+<p><strong>Core Mechanism:</strong> Exposing the internal crawler state via <code>CrawlResult</code>. This reveals raw metadata, media, links, and console logs captured during the <code>arun()</code> lifecycle.</p>
+<p><strong>Input → Processing → Output:</strong> <code>CrawlerRunConfig</code> (debug=True) → <code>AsyncWebCrawler</code> internal state → Detailed <code>CrawlResult</code> (including <code>media</code> list, <code>links</code> mapping, and <code>screenshot</code> data).</p>
+<p><strong>Edge Cases & Security:</strong> Verbose logging can leak sensitive headers or PII if not scrubbed; ensure <code>Proxy & Security</code> configurations are applied to prevent exposure of internal infrastructure during inspection.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Composition</summary>
+<p><strong>Core Mechanism:</strong> Building a crawler instance via hierarchical configuration objects: <code>BrowserConfig</code> (viewport, headless, proxy) + <code>CrawlerRunConfig</code> (cache_mode, extraction_strategy, wait_for).</p>
+<p><strong>Input → Processing → Output:</strong> Configuration dicts/objects → <code>AsyncWebCrawler(config=...)</code> constructor → Singleton-style operational instance.</p>
+<p><strong>Edge Cases & Security:</strong> Misconfiguration of <code>CacheMode</code> (e.g., <code>CacheMode.BYPASS</code>) can inadvertently lead to excessive server hits and IP blocking; always validate configuration schemas.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Aggregation</summary>
+<p><strong>Core Mechanism:</strong> Multi-URL throughput via <code>AsyncWebCrawler.arun_many()</code>. This aggregates multiple concurrent crawl tasks under a single <code>CrawlDispatcher</code> to manage worker resources.</p>
+<p><strong>Input → Processing → Output:</strong> List[URL] → <code>CrawlDispatcher</code> concurrency pooling → List[<code>CrawlResult</code>].</p>
+<p><strong>Edge Cases & Security:</strong> Aggregation may trigger rate-limiting policies (429 errors). Use <code>CrawlDispatcher</code> rate limits to respect host robots.txt and server capacity.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Drill-Down/Ramification</summary>
+<p><strong>Core Mechanism:</strong> Deep crawling and <code>Adaptive Crawling</code> strategies where the crawler follows link hierarchies (seed URLs) to discover sub-pages, guided by <code>C4A-Script</code> logic.</p>
+<p><strong>Input → Processing → Output:</strong> Seed URL → Recursive <code>arun()</code> loop → Graph of linked <code>CrawlResult</code> nodes.</p>
+<p><strong>Edge Cases & Security:</strong> Infinite loop risks. Must implement depth-limiting or domain mapping restrictions within the `CrawlerRunConfig` to avoid crawling unintended external domains.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Coupling/Wiring</summary>
+<p><strong>Core Mechanism:</strong> The connection between the crawler and LLM extraction strategies. <code>ExtractionStrategy</code> is injected into <code>CrawlerRunConfig</code> to wire raw Markdown directly into JSON-formatted AI agents.</p>
+<p><strong>Input → Processing → Output:</strong> <code>LLMExtractionStrategy</code> (OpenAI/Ollama provider) → <code>arun()</code> execution → JSON extracted data structure.</p>
+<p><strong>Edge Cases & Security:</strong> Latency coupling; the <code>arun()</code> method blocks until the LLM returns. Failure of the external LLM provider can stall the entire pipeline.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Encapsulation</summary>
+<p><strong>Core Mechanism:</strong> <code>AsyncWebCrawler</code> encapsulates browser driver management (Playwright), context handling, and anti-bot mitigation (browser fingerprinting) behind an asynchronous context manager (<code>async with</code>).</p>
+<p><strong>Input → Processing → Output:</strong> User logic → Internal Browser Session/Fingerprinting → Clean output (Markdown/JSON).</p>
+<p><strong>Edge Cases & Security:</strong> Browser crash-recovery; while internal methods manage clean-up, extreme OOM (Out-Of-Memory) scenarios on the host machine may require external Docker-level supervision.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Re-Synthesis</summary>
+<p><strong>Core Mechanism:</strong> The transformation phase where raw HTML, JS-rendered DOM, and media are re-synthesized into <code>Markdown Generation</code> models, optimized specifically for RAG (Retrieval-Augmented Generation) ingestion.</p>
+<p><strong>Input → Processing → Output:</strong> Browser state (DOM/Computed styles) → <code>fit-markdown</code> processor → LLM-Ready Markdown string.</p>
+<p><strong>Edge Cases & Security:</strong> Lack of semantic preservation; re-synthesis is lossy. Verify <code>fit-markdown</code> settings if critical UI elements (e.g., table layouts or metadata) are dropped in the summary.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details></section><section class="group" data-g="4"><h2>P4 — Catalogs & Specs (8 views)</h2><details class="card"><summary>IPC (Inter-Process Communication)</summary>
+<p><strong>Core Mechanism:</strong> Crawl4AI utilizes an asynchronous execution model via <code>AsyncWebCrawler</code>, managing browser instances through internal message passing. It interfaces with Chromium via Playwright, relying on WebSocket-based IPC for command execution (browser navigation, JS injection) and event stream processing.</p>
+<p><strong>Input → Processing → Output:</strong> Browser instructions (URL, Wait conditions) → Async Event Loop (Python) → WebSocket Command (Playwright/Chrome DevTools Protocol) → Result Buffer (HTML/Markdown/JSON).</p>
+<p><strong>Edge Cases & Security:</strong> Browser crashes result in broken pipes; managed by <code>BrowserConfig</code>. High concurrency can saturate the event loop; use <code>arun_many()</code> to batch tasks. Lack of multi-node native IPC (uses local memory only) requires a custom broker for distributed setups.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>BOM (Bill of Materials)</summary>
+<p><strong>Core Mechanism:</strong> The dependency graph is managed via <code>crawl4ai-setup</code>. This includes the headless Chromium binary, Playwright core, and Python ecosystem requirements (e.g., BeautifulSoup4, Pydantic, LLM-integration libraries).</p>
+<p><strong>Input → Processing → Output:</strong> Requirements File (pip) → Environment Setup (<code>crawl4ai-setup</code>) → Local Browser Artifacts (<code>~/.playwright/</code>) + Python lib binaries.</p>
+<p><strong>Edge Cases & Security:</strong> Version mismatch between Playwright core and system Chromium drivers; requires running the setup script post-update. Vulnerabilities in dependency chains are standard risks in third-party library integrations.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>WBS (Work Breakdown Structure)</summary>
+<p><strong>Core Mechanism:</strong> Decomposition of crawling tasks via <code>CrawlResult</code> components. Operations are categorized into: 1. Browser Lifecycle (<code>BrowserConfig</code>), 2. Execution (<code>arun</code>), 3. Markdown/Content parsing, 4. Extraction strategies (LLM vs. CSS).</p>
+<p><strong>Input → Processing → Output:</strong> Crawler Configuration Object → <code>AsyncWebCrawler.arun()</code> lifecycle (Pre-crawl hook -> Navigation -> Interaction -> Extraction) → <code>CrawlResult</code> object.</p>
+<p><strong>Edge Cases & Security:</strong> Incomplete WBS execution occurs during bot-wall intervention; requires enabling <code>UndetectedBrowser</code> and anti-bot hooks. Lack of native workflow persistence (needs external job queue).</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Master-Detail/Accordion</summary>
+<p><strong>Core Mechanism:</strong> Handled by <code>CrawlerRunConfig</code> logic for deep crawling and domain mapping. Page interaction logic involves simulating clicks to expand accordion menus, managed via custom script injection in the <code>page_interaction</code> config.</p>
+<p><strong>Input → Processing → Output:</strong> URL Source → <code>page_interaction</code> (CSS selectors for expansion) → DOM Mutation observed by browser → Final state extraction.</p>
+<p><strong>Edge Cases & Security:</strong> Virtual scroll or lazy-loaded accordions require <code>wait_for</code> selectors and potential viewport scrolling adjustments. If content is hidden behind unauthorized sessions, session management middleware is required.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Specification Datasheet</summary>
+<p><strong>Core Mechanism:</strong> The <code>CrawlerRunConfig</code> acts as the technical datasheet for each request. Parameters define <code>CacheMode</code>, <code>extraction_strategy</code>, <code>js_code</code> execution, and <code>proxy</code> settings.</p>
+<p><strong>Input → Processing → Output:</strong> JSON/Dict configuration mapping → <code>AsyncWebCrawler.arun(config=...)</code> validation → Engine-specific execution flags.</p>
+<p><strong>Edge Cases & Security:</strong> Invalid schema in <code>CrawlerRunConfig</code> leads to runtime Pydantic validation errors. Security risks include leakage of sensitive session tokens if proxy headers are misconfigured.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Decision Table</summary>
+<p><strong>Core Mechanism:</strong> Implicitly managed via <code>CacheMode</code> (e.g., <code>BYPASS</code>, <code>ENABLE</code>) and Adaptive Strategies. The crawler checks <code>CacheMode</code> -> If MISS -> Navigation -> Interaction -> LLM/CSS Extraction -> Cache Write.</p>
+<p><strong>Input → Processing → Output:</strong> Cache state flag + URL status → Logic branching (Network fetch vs. Cache return) → Result serialization.</p>
+<p><strong>Edge Cases & Security:</strong> Stale cache returns inconsistent data if <code>CacheMode</code> is not set to <code>REFRESH</code>. No native cache eviction policy; requires manual disk management of local storage.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>DSM (Design Structure Matrix)</summary>
+<p><strong>Core Mechanism:</strong> The internal dependency map of Crawl4AI modules: <code>AsyncWebCrawler</code> (Orchestrator) → <code>CrawlerRunConfig</code> (Logic Provider) → <code>ExtractionStrategy</code> (Processor) → <code>MarkdownGenerator</code> (Formatter).</p>
+<p><strong>Input → Processing → Output:</strong> Module dependency injection -> State transfer during <code>arun()</code> lifecycle -> Result object aggregation.</p>
+<p><strong>Edge Cases & Security:</strong> Circular dependencies between extraction strategies and LLM logic are restricted by strict class separation. Extensibility relies on plugging into the Hook architecture (Pre-crawl/Post-crawl).</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>EAV/Data Dictionary</summary>
+<p><strong>Core Mechanism:</strong> The schema mapping within LLM-based extraction. It uses Entity (target tag), Attribute (property/selector), and Value (extracted content) stored as JSON-schema-compliant extraction objects.</p>
+<p><strong>Input → Processing → Output:</strong> LLM prompt or CSS pattern → Parser/Strategy execution → Structured JSON/List dictionary (Entity Mapping).</p>
+<p><strong>Edge Cases & Security:</strong> Mismatched EAV schemas in extracted data results in partial JSON failure. Lacks native RDBMS schema enforcement; post-extraction sanitization is mandatory for database ingestion.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details></section><section class="group" data-g="5"><h2>P5 — Logic & Hypergraphs (8 views)</h2><details class="card"><summary>Binary Decision Tree (0/1)</summary>
+<p><strong>Core Mechanism:</strong> Implemented via <code>CacheMode</code> logic within <code>AsyncWebCrawler</code>. The crawler branches execution based on 0 (Disable) vs 1 (Enable/Refresh) states regarding cache persistence. When <code>cache_mode=CacheMode.ENABLED</code>, the decision tree short-circuits the browser launch sequence; if 0, it forces a fresh render pipeline through <code>BrowserConfig</code>.</p>
+<p><strong>Input → Processing → Output:</strong> Boolean state (0/1) → Conditional jump in <code>arun()</code> execution flow → (Skip fetch vs Full browser lifecycle execution) → <code>CrawlResult</code> object.</p>
+<p><strong>Edge Cases & Security:</strong> If 0 is set for high-frequency targets, anti-bot triggers increase significantly as the absence of previous session headers is detected. Crawl4AI does not natively implement a formal BFT algorithm for distributed consensus; failure in a node requires manual re-queuing.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Feedback Loop</summary>
+<p><strong>Core Mechanism:</strong> Realized through the <code>Adaptive Strategies</code> implementation where <code>CrawlResult</code> metadata (e.g., successful extraction rate, latency) is fed back into <code>CrawlerRunConfig</code> to adjust <code>wait_for</code> selectors or virtual scroll parameters for subsequent <code>arun_many()</code> passes.</p>
+<p><strong>Input → Processing → Output:</strong> <code>CrawlResult.fit_markdown</code> → Iterative analysis of extracted noise vs signal → Adjustment of <code>CrawlerRunConfig.wait_for</code> CSS/JS predicates.</p>
+<p><strong>Edge Cases & Security:</strong> Infinite loops occur if the feedback mechanism is improperly tuned to an unstable DOM. Security protocols require limiting recursion depth to prevent CPU exhaustion on the host machine.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Complete Graph (K4)</summary>
+<p><strong>Core Mechanism:</strong> Represented by the <code>Crawl Dispatcher</code> architecture managing concurrent <code>AsyncWebCrawler</code> instances. Each instance is a node, and the "Complete Graph" logic represents the full-mesh communication required for multi-URL concurrency where any worker may inherit session state via <code>Session Management</code>.</p>
+<p><strong>Input → Processing → Output:</strong> Array of N URLs → Distributed task partitioning → Parallel <code>arun_many()</code> execution across K browsers → Aggregated <code>CrawlResult</code> list.</p>
+<p><strong>Edge Cases & Security:</strong> Resource starvation (RAM) on the host occurs when K exceeds system capacity. Crawl4AI manages this through <code>browser_config</code> constraints; exceeding these leads to process zombie states or socket exhaustion.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Hypergraph</summary>
+<p><strong>Core Mechanism:</strong> The relationship between <code>CrawlResult</code> objects, <code>LLM Strategies</code> (chunking/extraction), and <code>C4A-Script</code> components. Unlike a simple graph, nodes (content chunks) share edges with multiple context-dependent extraction strategies simultaneously within a single crawl session.</p>
+<p><strong>Input → Processing → Output:</strong> Unstructured HTML → <code>ExtractionStrategy</code> (e.g., JsonCssExtractionStrategy) → Hierarchical mapping of entities to structured JSON objects across disparate DOM nodes.</p>
+<p><strong>Edge Cases & Security:</strong> Over-complex hypergraph dependencies in <code>LLM Context Builder</code> can exceed token limits; strict chunking strategies are required to maintain integrity of the context window.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Bitmask/Truth Table</summary>
+<p><strong>Core Mechanism:</strong> Used in <code>BrowserConfig</code> and <code>CrawlerRunConfig</code> bitwise toggles (e.g., <code>headless</code>, <code>ignore_https_errors</code>, <code>save_screenshot</code>). The crawler evaluates these flags as a truth table to construct the final <code>playwright</code> launch options.</p>
+<p><strong>Input → Processing → Output:</strong> Configuration flags (True/False) → Bitwise evaluation → Finalized <code>Browser</code> context launch parameters.</p>
+<p><strong>Edge Cases & Security:</strong> Conflicting configuration flags (e.g., enabling <code>undetected_browser</code> while injecting custom <code>hooks</code>) can lead to unexpected bot detection; bitmask precedence is strictly enforced by the Crawler core.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Morphological/Zwicky Box</summary>
+<p><strong>Core Mechanism:</strong> The cross-product matrix of <code>Extraction Strategies</code> and <code>Cache Modes</code>. It allows defining a configuration space (Strategy: LLM vs CSS vs Clustering) x (Mode: Enabled vs Bypass vs Refresh) to explore all permutations of data retrieval effectiveness.</p>
+<p><strong>Input → Processing → Output:</strong> Config space axes → Cross-product iteration → Optimal config selection for specific DOM structure types.</p>
+<p><strong>Edge Cases & Security:</strong> High-entropy configurations (e.g., simultaneous heavy-duty LLM extraction with <code>CacheMode.BYPASS</code>) consume massive API credits or local compute; users must define search bounds.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Protocol vs Template</summary>
+<p><strong>Core Mechanism:</strong> The **Protocol** is defined by <code>AsyncWebCrawler</code>’s asynchronous life-cycle methods (connect, inject, extract, close). The **Template** refers to <code>C4A-Script</code> or <code>ExtractionStrategy</code> schemas, providing the blueprint for how raw HTML is parsed into JSON or Markdown.</p>
+<p><strong>Input → Processing → Output:</strong> Protocol (Execution Flow) + Template (Schema Definition) → Standardized LLM-ready output format.</p>
+<p><strong>Edge Cases & Security:</strong> Protocol drift (e.g., updates to Playwright versions) can break templates; Crawl4AI abstracts this via the versioned API to ensure template stability.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Standard & Primitives</summary>
+<p><strong>Core Mechanism:</strong> The fundamental base classes: <code>AsyncWebCrawler</code> (Execution Engine), <code>BrowserConfig</code> (Transport Primitive), <code>CrawlerRunConfig</code> (Logic Primitive), and <code>CrawlResult</code> (Data Primitive). These are the immutable primitives from which all complex crawls are derived.</p>
+<p><strong>Input → Processing → Output:</strong> Raw URIs → Crawler Primitive ingestion → <code>CrawlResult</code> object serialization.</p>
+<p><strong>Edge Cases & Security:</strong> Modification of these primitives outside of documented overrides can lead to memory leaks or broken pipe exceptions during <code>arun()</code> calls. Use the provided <code>hooks</code> to intercept primitive behavior instead.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details></section><section class="group" data-g="6"><h2>P6 — Autonomy & Repair (8 views)</h2><details class="card"><summary>Automation vs Autonomy</summary>
+<p><strong>Core Mechanism:</strong> Automation utilizes `AsyncWebCrawler` with fixed `CrawlerRunConfig` for deterministic scraping. Autonomy leverages `AdaptiveStrategies` and `CrawlDispatcher`, allowing the crawler to modify `BrowserConfig` (e.g., rotating User-Agents or adjusting `wait_until`) dynamically based on runtime feedback.</p>
+<p><strong>Input → Processing → Output:</strong> Input: `url` list + static `CrawlerRunConfig`. Processing: Logic-driven adjustment of `cache_mode` (e.g., toggling `CacheMode.BYPASS`) upon detection of stale data or bot-walls. Output: Successful `CrawlResult` despite initial environmental volatility.</p>
+<p><strong>Edge Cases & Security:</strong> Automation fails on dynamic "anti-bot" challenges. Autonomy compensates via `UndetectedBrowser` settings. Crawl4AI does not natively implement Byzantine Fault Tolerance (BFT) for distributed autonomy.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>MAPE-K Autonomic Loop</summary>
+<p><strong>Core Mechanism:</strong> Crawl4AI implements the Monitor-Analyze-Plan-Execute (MAPE) loop via its `Adaptive Strategies`. The crawler monitors `CrawlResult.status_code` and console logs; analyzes results against content criteria; plans by re-configuring `BrowserConfig`; and executes via `arun()`.</p>
+<p><strong>Input → Processing → Output:</strong> Input: `CrawlResult` telemetry. Processing: `AdaptiveStrategy` heuristics update internal session state. Output: Modified `CrawlerRunConfig` parameters for subsequent `arun()` calls.</p>
+<p><strong>Edge Cases & Security:</strong> Potential for infinite loops if `AdaptiveStrategy` thresholds are misconfigured. The "Knowledge" (K) base in Crawl4AI is session-transient unless local persistence is configured via disk-based cache.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Self-CHOP Pillars</summary>
+<p><strong>Core Mechanism:</strong> Self-Configuration (dynamic `BrowserConfig`), Self-Healing (automated proxy rotation via `Proxy & Security` hooks), Self-Optimization (chunking strategies for LLM tokens), and Self-Protection (anti-bot fingerprint management).</p>
+<p><strong>Input → Processing → Output:</strong> Input: URL target. Processing: `BrowserConfig` injection of headers and proxy pools. Output: Sanitized, LLM-ready markdown compliant with target site restrictions.</p>
+<p><strong>Edge Cases & Security:</strong> Self-healing is limited by proxy provider availability; if all proxies are burned, self-healing degrades to sequential retry failure.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Self-Learning Spectrum</summary>
+<p><strong>Core Mechanism:</strong> Transition from static `LLM-Free Strategies` to active `LLM Strategies` for extraction. The system learns which CSS selectors remain stable across `arun_many()` batches.</p>
+<p><strong>Input → Processing → Output:</strong> Input: Page DOM. Processing: Clustering strategies to identify recurring structural patterns. Output: Reusable `ExtractionStrategy` objects.</p>
+<p><strong>Edge Cases & Security:</strong> Learning is not cross-process; state is lost if the `AsyncWebCrawler` context is destroyed. No native cross-domain global knowledge graph.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Self-Debugging & Repair (APR)</summary>
+<p><strong>Core Mechanism:</strong> Automated Program Repair (APR) is invoked when `arun()` encounters JavaScript execution errors. The system triggers `hooks` to re-inject scripts or perform "Virtual Scroll" if content fails to render.</p>
+<p><strong>Input → Processing → Output:</strong> Input: Exception stack trace. Processing: Logic within `CrawlDispatcher` identifies remediation (e.g., modifying `wait_until` to `networkidle`). Output: Remedied browser state allowing clean `markdown` generation.</p>
+<p><strong>Edge Cases & Security:</strong> APR cannot fix logic errors in the custom JS passed by the user. If the DOM structure is fundamentally incompatible with the `CSS-based` strategy, the system halts to avoid garbage data.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Reasoning & Logic Triad</summary>
+<p><strong>Core Mechanism:</strong> The triad of Content Selection, Extraction Strategy, and Markdown Generation. It uses reasoning to decide if `LLM-based` extraction is required based on the complexity of the retrieved `raw_html`.</p>
+<p><strong>Input → Processing → Output:</strong> Input: `CrawlResult`. Processing: Heuristic evaluation of content density. Output: Decision to use either standard markdown or high-fidelity LLM-structured JSON.</p>
+<p><strong>Edge Cases & Security:</strong> The logic triad relies on the presence of an LLM provider for deep reasoning; if the API key is missing or invalid, the logic reverts to default `LLM-Free` heuristics.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Sense-Plan-Act Agent</summary>
+<p><strong>Core Mechanism:</strong> The `AsyncWebCrawler` senses the DOM, the `CrawlDispatcher` plans the concurrency/retries, and the `arun()` method acts upon the browser instance.</p>
+<p><strong>Input → Processing → Output:</strong> Input: Target URL list. Processing: Asynchronous orchestration of browser instances. Output: Consolidated `CrawlResult` artifacts.</p>
+<p><strong>Edge Cases & Security:</strong> Agentic behavior is subject to the `Crawl4AI` rate-limiting (e.g., 10 pages/min in Cloud). Local deployments must manage memory footprints during parallel "Act" phases.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Levels of Autonomy (0-5)</summary>
+<p><strong>Core Mechanism:</strong> L0 (Static CLI/Script) → L3 (Adaptive `CrawlDispatcher` with automatic proxy selection) → L5 (Fully autonomous agentic crawling using LLM-based `Adaptive Strategies` and `C4A-Script` loop).</p>
+<p><strong>Input → Processing → Output:</strong> Input: Crawl Intent. Processing: Automated escalation through autonomy tiers based on site-specific difficulty (bot detection, CAPTCHA, complex JS). Output: Consistent data extraction.</p>
+<p><strong>Edge Cases & Security:</strong> High-level autonomy (L5) consumes more tokens and compute. The system currently lacks an "Explainability" output describing *why* an autonomy level was escalated.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details></section><section class="group" data-g="7"><h2>UI, 6 Formal CS Families & 10 Power-Ups</h2><details class="card"><summary>Universal Parts-Catalog UI Mockup</summary>
+<p><strong>Core Mechanism:</strong> Leverages <code>C4A-Script</code> and the <code>AsyncWebCrawler</code> engine to normalize DOM snapshots into standardized schema components. Use <code>MarkdownGeneration</code> configs to enforce consistent structural output for parts catalogs.</p>
+<p><strong>Input → Processing → Output:</strong> URL (String) → <code>AsyncWebCrawler.arun()</code> with <code>MarkdownGeneration</code> → LLM-ready JSON/Markdown serialized schema (Object/String).</p>
+<p><strong>Edge Cases & Security:</strong> Handling of shadow DOMs requires <code>page_interaction</code> hooks; failure to render lazy-loaded images results in empty catalog slots.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Gemini→Sheet→Cloud→Sandbox Loop</summary>
+<p><strong>Core Mechanism:</strong> Integration pipeline utilizing <code>Crawl4AI Hosted API</code> to scrape target data, piped into LLM endpoints (Gemini), processed via JSON output strategies, and pushed to cloud storage or local <code>Sandbox</code> environments via <code>CrawlResult</code> post-processing hooks.</p>
+<p><strong>Input → Processing → Output:</strong> <code>CrawlResult.extracted_content</code> → JSON Schema mapping → External API/Sheet sink.</p>
+<p><strong>Edge Cases & Security:</strong> Rate limiting on hosted API (10/min); stale cache mitigation using <code>CacheMode.BYPASS</code> if sandbox requires absolute fresh state.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Automation/FSM</summary>
+<p><strong>Core Mechanism:</strong> Finite State Machine implementation using <code>CrawlDispatcher</code> and <code>Page Interaction</code> hooks to manage transition states between pages based on <code>BrowserConfig</code> navigation events.</p>
+<p><strong>Input → Processing → Output:</strong> Event Trigger → <code>crawler.arun()</code> state transition → <code>CrawlResult</code> object.</p>
+<p><strong>Edge Cases & Security:</strong> Deadlocks in navigation loops; improper handling of <code>Undetected Browser</code> session timeouts during state transitions.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Autonomous/BDI/POMDP</summary>
+<p><strong>Core Mechanism:</strong> Adaptive crawling where the crawler acts as an agent (BDI: Belief-Desire-Intention) utilizing <code>Adaptive Strategies</code> to decide next URL traversal paths based on partial observability (POMDP) of the DOM.</p>
+<p><strong>Input → Processing → Output:</strong> <code>CrawlResult</code> state → Adaptive logic → Next <code>URL Seeding</code> batch.</p>
+<p><strong>Edge Cases & Security:</strong> High memory consumption during deep traversal; potential infinite loops if <code>Domain Mapping</code> is not restricted.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Autonomic/Self-Healing/BFT</summary>
+<p><strong>Core Mechanism:</strong> <code>Anti-Bot & Fallback</code> configurations automatically retry with <code>Undetected Browser</code> or proxy rotation when <code>CrawlResult.success</code> returns False. <em>Note: Crawl4AI lacks native BFT consensus protocols for multi-node scraping consistency.</em></p>
+<p><strong>Input → Processing → Output:</strong> HTTP 403/Blocked → <code>Proxy & Security</code> fallback logic → <code>CrawlResult</code> (Retry).</p>
+<p><strong>Edge Cases & Security:</strong> Resource exhaustion during recursive self-healing retries.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Self-Learning/Bandits/RL</summary>
+<p><strong>Core Mechanism:</strong> Optimization of <code>Extraction Strategies</code> using reinforcement signals derived from successful <code>LLM-based Extraction</code> metadata to prioritize high-value content paths.</p>
+<p><strong>Input → Processing → Output:</strong> Content feature vector → Bandits algorithm decision → <code>BrowserConfig</code> tuning.</p>
+<p><strong>Edge Cases & Security:</strong> Model drift; overfitting to a specific structure that may change on target site update.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>APR/SBFL/CEGIS</summary>
+<p><strong>Core Mechanism:</strong> Automated Program Repair (APR) patterns using <code>Hooks & Auth</code> to auto-correct broken sessions or authentication tokens (CEGIS: Counterexample-Guided Inductive Synthesis applied to session cookie renewal).</p>
+<p><strong>Input → Processing → Output:</strong> Login Failure → Hook execution → New session state.</p>
+<p><strong>Edge Cases & Security:</strong> Insecure credential storage if hooks are implemented with hardcoded secrets.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Reasoning/SAT/FOL/SMT/DAGs</summary>
+<p><strong>Core Mechanism:</strong> DAG-based scheduling of <code>arun_many()</code> calls to optimize concurrency while maintaining dependencies in URL seeding and dependency-aware extraction chains.</p>
+<p><strong>Input → Processing → Output:</strong> Dependency List → <code>CrawlDispatcher</code> execution graph → Final dataset.</p>
+<p><strong>Edge Cases & Security:</strong> <em>Note: Native support for SAT/SMT logic solvers is external to the core library; results must be exported to external reasoning engines.</em></p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Relational/Datalog</summary>
+<p><strong>Core Mechanism:</strong> Extraction of semi-structured data via CSS selectors mapped to tabular formats, compatible with Datalog engine ingestion after schema normalization.</p>
+<p><strong>Input → Processing → Output:</strong> Raw HTML → <code>Extraction Strategies</code> → Relational Table (CSV/JSON).</p>
+<p><strong>Edge Cases & Security:</strong> Schema mismatch if site structure updates; missing values handling via <code>LLM-free Strategies</code>.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Hypergraph Queries</summary>
+<p><strong>Core Mechanism:</strong> Recursive crawling with <code>Domain Mapping</code> and <code>Link & Media</code> extraction creates an implicit graph of content; can be transformed into hypergraph structures for complex relational queries.</p>
+<p><strong>Input → Processing → Output:</strong> Seed URL → <code>AsyncWebCrawler</code> link discovery → Link/Node JSON graph.</p>
+<p><strong>Edge Cases & Security:</strong> Cyclic graph structures causing infinite crawler recursion.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>FCA (Formal Concept Analysis)</summary>
+<p><strong>Core Mechanism:</strong> Using <code>Clustering Strategies</code> on <code>CrawlResult</code> data to derive formal concepts from extracted properties, enabling taxonomy generation.</p>
+<p><strong>Input → Processing → Output:</strong> <code>CrawlResult</code> attributes → FCA grouping → Conceptual model.</p>
+<p><strong>Edge Cases & Security:</strong> High noise ratio in web text requires pre-filtering via <code>Fit Markdown</code>.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Entropy</summary>
+<p><strong>Core Mechanism:</strong> Measuring information density of <code>MarkdownGeneration</code> output to assess "crawl quality" before triggering expensive <code>LLM Strategies</code>.</p>
+<p><strong>Input → Processing → Output:</strong> <code>CrawlResult.markdown</code> → Shannon entropy calculation → Extraction decision logic.</p>
+<p><strong>Edge Cases & Security:</strong> Low entropy (boilerplate-heavy) pages may be erroneously discarded.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>MDL (Minimum Description Length)</summary>
+<p><strong>Core Mechanism:</strong> Optimizing <code>Chunking</code> strategies to find the shortest representation of target content that remains useful for LLM context windows.</p>
+<p><strong>Input → Processing → Output:</strong> Raw text → <code>Chunking API</code> → Compacted content representation.</p>
+<p><strong>Edge Cases & Security:</strong> Over-compression resulting in loss of semantic context for RAG.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Category Theory</summary>
+<p><strong>Core Mechanism:</strong> Defining <code>CrawlDispatcher</code> as a functor-like mapping between site domains and target schemas, ensuring type-safe data pipelines.</p>
+<p><strong>Input → Processing → Output:</strong> URL (Category A) → Transformation strategy → Data Object (Category B).</p>
+<p><strong>Edge Cases & Security:</strong> Non-morphism in sites breaking the pipeline; requires <code>Hooks</code> to catch mapping failures.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Bayesian</summary>
+<p><strong>Core Mechanism:</strong> Using Bayesian probability to predict the likelihood of a page containing required data fields (e.g., pricing, SKU) based on previous <code>CrawlResult</code> samples.</p>
+<p><strong>Input → Processing → Output:</strong> Page DOM features → Bayesian Classifier → <code>Crawl</code> prioritization.</p>
+<p><strong>Edge Cases & Security:</strong> Prior bias; requires periodic dataset updates to avoid stagnation.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>Active Learning/Bandits</summary>
+<p><strong>Core Mechanism:</strong> Iteratively refining <code>Content Selection</code> criteria based on human-in-the-loop or model-verified feedback loops integrated into the extraction pipeline.</p>
+<p><strong>Input → Processing → Output:</strong> Feedback signal → <code>Extraction Strategy</code> parameter update → Optimized next scrape.</p>
+<p><strong>Edge Cases & Security:</strong> Cold-start problem during initial discovery phase.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>CEGIS</summary>
+<p><strong>Core Mechanism:</strong> Counterexample-Guided Inductive Synthesis for configuration files; running speculative <code>BrowserConfig</code> settings and validating against <code>CrawlResult.success</code> to converge on stable crawling params.</p>
+<p><strong>Input → Processing → Output:</strong> Browser config hypothesis → <code>AsyncWebCrawler</code> run → Success/Failure feedback.</p>
+<p><strong>Edge Cases & Security:</strong> Excessive load if testing too many configurations concurrently.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details>
+
+<details class="card"><summary>do-Calculus</summary>
+<p><strong>Core Mechanism:</strong> Applying structural causal modeling (via do-calculus) to analyze the effect of specific <code>BrowserConfig</code> toggles (e.g., `user_agent`, `proxy`) on site-response patterns without bias from coincidental anti-bot events.</p>
+<p><strong>Input → Processing → Output:</strong> Intervention (e.g., change User-Agent) → <code>Crawl</code> outcome → Causal inference of blocker detection.</p>
+<p><strong>Edge Cases & Security:</strong> Requires highly controlled environment; sensitive to noise in server-side rate limiting.</p>
+<p><strong>Source:</strong> <a href="https://docs.crawl4ai.com/" target="_blank">docs.crawl4ai.com</a></p>
+</details></section>
+<script>
+function flt(){const v=document.getElementById('q').value.toLowerCase();document.querySelectorAll('.card').forEach(c=>{c.style.display=c.innerText.toLowerCase().includes(v)?'':'none';if(v&&c.style.display==='')c.open=true;});}
+function tog(o){document.querySelectorAll('.card').forEach(c=>{if(c.style.display!=='none')c.open=o;});}
+</script></body></html>
